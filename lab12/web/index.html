@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental Poker — Техасский холдем</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <h1>Mental<br>Poker</h1>
+      <p>Техасский холдем · лабораторная 12</p>
+    </div>
+    <div class="status"><span class="status-dot"></span><span id="phase">Ожидание</span></div>
+  </header>
+
+  <div class="setup">
+    <div class="field">
+      <label for="players">Игроков</label>
+      <input id="players" type="number" min="2" max="23" value="4">
+    </div>
+    <div class="field">
+      <label for="deckSize">Карт в колоде</label>
+      <input id="deckSize" type="number" min="7" max="52" value="52">
+    </div>
+    <button class="btn primary" id="newGame">Новая раздача</button>
+    <div class="rule"></div>
+    <span class="seat-note">2 карты каждому · 5 общих карт</span>
+  </div>
+
+  <div class="message" id="message" aria-live="polite">Настройте стол и начните новую раздачу.</div>
+
+  <section class="table-wrap" aria-label="Стол">
+    <div class="felt">
+      <span class="felt-label">Общие карты</span>
+      <div class="community" id="community"></div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button class="btn" id="flop">Открыть флоп</button>
+    <button class="btn" id="turn">Открыть тёрн</button>
+    <button class="btn" id="river">Открыть ривер</button>
+    <button class="btn primary" id="showdown">Шоудаун</button>
+  </div>
+
+  <section class="players" id="players" aria-label="Игроки">
+    <div class="empty-state">Здесь появятся места игроков.</div>
+  </section>
+
+  <div class="lower">
+    <section class="panel">
+      <h2>Журнал протокола</h2>
+      <ul class="log" id="log"><li>Журнал пуст.</li></ul>
+      <div class="integrity" id="integrity"></div>
+    </section>
+    <section class="panel">
+      <h2>Почему это честно</h2>
+      <details open>
+        <summary>Схема перемешивания и выдачи</summary>
+        <p>Каждый игрок по очереди шифрует всю колоду своим секретным ключом и перемешивает её. Слои коммутативны: порядок снятия не важен.</p>
+        <p>Карта для игрока остаётся под его слоем, остальные снимают только свои. Поэтому никто другой не может узнать его карту. Общие карты открываются только после снятия всех слоёв.</p>
+        <p class="warn">Учебная модель: игроки считаются получестными. Вредоносная подмена колоды, сговор всех участников и кража ключей требуют дополнительных механизмов — проверяемых перетасовок и доказательств с нулевым разглашением.</p>
+      </details>
+      <div class="integrity" id="securityNote">p: 128 бит · карты скрыты до вскрытия</div>
+    </section>
+  </div>
+
+  <footer>Локальная демонстрация · Python HTTP Server · коммутативное шифрование</footer>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
