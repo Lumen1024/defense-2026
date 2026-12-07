@@ -19,6 +19,7 @@ html, body {
 }
 
 body {
+  min-height: 100vh;
   color: var(--ivory);
   background:
     radial-gradient(circle at 20% 0%, rgba(21, 87, 67, .5), transparent 32rem),
@@ -27,9 +28,12 @@ body {
 }
 
 .app {
-  width: min(1120px, 100%);
+  width: min(1180px, 100%);
+  min-height: 100vh;
   margin: 0 auto;
-  padding: 28px 18px 48px;
+  padding: 28px 18px 30px;
+  display: flex;
+  flex-direction: column;
 }
 
 .bar {
@@ -137,17 +141,24 @@ input:focus {
 
 .notice:empty { display: none; }
 
-.table { margin: 22px 0 16px; }
+.table {
+  flex: 1 1 auto;
+  min-height: 340px;
+  margin: 20px 0 14px;
+  display: flex;
+}
 
 .felt {
-  min-height: 190px;
+  flex: 1;
+  width: 100%;
+  min-height: 340px;
   display: grid;
   place-items: center;
-  padding: 28px 18px;
+  padding: 32px 20px;
   border: 10px solid #2a1c10;
-  border-radius: 160px / 78px;
+  border-radius: 50% / 24%;
   background: radial-gradient(ellipse at center, var(--felt-light), var(--felt) 58%, var(--felt-deep));
-  box-shadow: inset 0 0 70px rgba(0, 0, 0, .55), 0 16px 36px rgba(0, 0, 0, .3);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, .55), 0 16px 36px rgba(0, 0, 0, .3);
 }
 
 .community {
@@ -159,8 +170,8 @@ input:focus {
 
 .playing-card {
   position: relative;
-  width: 64px;
-  height: 90px;
+  width: 70px;
+  height: 98px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -236,23 +247,25 @@ input:focus {
 }
 
 .hand .playing-card {
-  width: 48px;
-  height: 68px;
+  width: 54px;
+  height: 76px;
 }
 
-.hand .playing-card .corner { font-size: .78rem; }
-.hand .playing-card .suit { font-size: 1.25rem; }
-.hand .playing-card.back::after { width: 20px; height: 20px; }
+.hand .playing-card .corner { font-size: .82rem; }
+.hand .playing-card .suit { font-size: 1.4rem; }
+.hand .playing-card.back::after { width: 22px; height: 22px; }
 
 @media (max-width: 640px) {
-  .app { padding: 20px 12px 36px; }
+  .app { padding: 20px 12px 24px; }
   .bar { align-items: flex-start; flex-direction: column; gap: 6px; }
   .toolbar { align-items: center; }
   .spacer { display: none; }
-  .felt { min-height: 155px; border-width: 7px; padding: 22px 10px; }
-  .playing-card { width: 50px; height: 70px; }
+  .table { min-height: 250px; }
+  .felt { min-height: 250px; border-width: 7px; border-radius: 46% / 24%; padding: 22px 10px; }
+  .playing-card { width: 52px; height: 73px; }
   .playing-card .suit { font-size: 1.35rem; }
-  .players { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .players { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+  .hand .playing-card { width: 46px; height: 65px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
