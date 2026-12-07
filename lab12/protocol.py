@@ -49,6 +49,32 @@ class MentalPokerGame:
         self.started = False
         self.phase = "setup"
         self.message = "Настройте стол и начните новую раздачу."
+        self.events: list[dict] = []
+
+    def _event(self, kind: str, text: str, details: list[str] | None = None) -> None:
+        self.events.append(
+            {"type": kind, "text": text, "details": details or []}
+        )
+
+    @staticmethod
+    def _format_values(values: list[int]) -> str:
+        return " ".join(str(value) for value in values)
+
+    def _card_label(self, index: int) -> str:
+        card = self.cards[index]
+        return f"{card['rank']}{card['suit']}"
+
+    def _make_card_codes(self, size: int) -> list[int]:
+        """Уникальные случайные числа для карт внутри поля по модулю p."""
+        upper = min(self.p - 1, 2**32)
+        codes: list[int] = []
+        used: set[int] = set()
+        while len(codes) < size:
+            code = secrets.randbelow(upper - 1) + 2
+            if code not in used:
+                used.add(code)
+                codes.append(code)
+        return codes
 
     def new_game(self, num_players: int, deck_size: int) -> None:
         if not isinstance(num_players, int) or not MIN_PLAYERS <= num_players <= MAX_PLAYERS:
@@ -64,39 +90,76 @@ class MentalPokerGame:
                 f"(по 2 карты каждому и 5 на стол)."
             )
 
+        self.events = []
         self.p = generate_large_prime()
         self.num_players = num_players
         self.deck_size = deck_size
         self.cards = make_deck(deck_size)
         self.players = [Player(i, self.p) for i in range(num_players)]
         self.rng = secrets.SystemRandom()
-        self.log: list[str] = []
         self.integrity_ok: bool | None = None
 
-        self.log.append(
-            f"Сгенерировано общее простое p ({PRIME_BITS} бит) для шифрования."
+        self._event(
+            "system",
+            f"Сгенерировано общее простое p ({PRIME_BITS} бит).",
+            [f"p = {self.p}"],
         )
-        self.log.append(
-            f"Каждый из {num_players} игроков получил секретный ключ e_i "
-            "и обратный d_i mod (p-1)."
+        self._event(
+            "keys",
+            "Сгенерированы ключи игроков (демонстрационный режим).",
+            [
+                f"{player.name}: e = {player.e}, d = {player.d}"
+                for player in self.players
+            ],
+        )
+
+        self.card_codes = self._make_card_codes(deck_size)
+        self.code_to_index = {
+            code: index for index, code in enumerate(self.card_codes)
+        }
+        self._event(
+            "mapping",
+            "Каждая карта закодирована уникальным числом.",
+            [
+                f"{self._card_label(index)} → {code}"
+                for index, code in enumerate(self.card_codes)
+            ],
         )
 
         # Каждый игрок применяет свой слой шифрования и перемешивает колоду.
-        self.deck = [i + 2 for i in range(deck_size)]
+        self.deck = self.card_codes[:]
         for player in self.players:
-            self.deck = [
-                fast_pow_mod(value, player.e, self.p) for value in self.deck
+            before = self.deck[:]
+            encrypted = [
+                fast_pow_mod(value, player.e, self.p) for value in before
             ]
-            self.rng.shuffle(self.deck)
-            self.log.append(f"{player.name}: колода зашифрована и перемешана.")
+            self.rng.shuffle(encrypted)
+            self.deck = encrypted
+            self._event(
+                "shuffle",
+                f"{player.name}: колода зашифрована и перемешана.",
+                [
+                    f"До:    {self._format_values(before)}",
+                    f"После: {self._format_values(encrypted)}",
+                ],
+            )
+        self._event(
+            "ready",
+            "Колода полностью зашифрована и перемешана.",
+            [f"Карт в колоде: {len(self.deck)}"],
+        )
 
         self.hands: list[list[int]] = [[] for _ in range(num_players)]
-        for _ in range(2):
-            for i in range(num_players):
-                self.hands[i].append(self._draw_for_player(i))
-        self.log.append("Каждому игроку розданы по 2 закрытые карты.")
+        for round_number in range(1, 3):
+            for index in range(num_players):
+                self.hands[index].append(
+                    self._draw_for_player(index, round_number)
+                )
 
-        self.community = [self._draw_community() for _ in range(5)]
+        self.community: list[int] = []
+        for number in range(1, 6):
+            self.community.append(self._draw_community(number))
+
         self.revealed = 0
         self.phase = "preflop"
         self.started = True
@@ -104,29 +167,66 @@ class MentalPokerGame:
         self.message = (
             "Раздача готова. Карты игроков закрыты, общие карты ждут вскрытия."
         )
-        self.log.append("На стол выложены 5 общих карт (закрыты).")
+        self._event(
+            "ready",
+            "Раздача завершена: по 2 карты игрокам и 5 карт на стол.",
+            [],
+        )
 
-    def _draw_for_player(self, player_index: int) -> int:
+    def _draw_for_player(self, player_index: int, round_number: int) -> int:
         if not self.deck:
             raise RuntimeError("В колоде не осталось карт.")
-        value = self.deck.pop(0)
+        cipher = self.deck.pop(0)
+        value = cipher
+        details = [f"Шифротекст карты: {cipher}"]
+
         for index, player in enumerate(self.players):
-            if index != player_index:
-                value = fast_pow_mod(value, player.d, self.p)
-        value = fast_pow_mod(value, self.players[player_index].d, self.p)
-        return self._index_from_value(value)
+            if index == player_index:
+                continue
+            before = value
+            value = fast_pow_mod(value, player.d, self.p)
+            details.append(f"{player.name} снимает слой: {before} → {value}")
 
-    def _draw_community(self) -> int:
+        owner = self.players[player_index]
+        before = value
+        value = fast_pow_mod(value, owner.d, self.p)
+        details.append(f"{owner.name} (владелец): {before} → {value}")
+
+        index = self._index_from_value(value)
+        label = self._card_label(index)
+        details.append(f"Код карты: {value}")
+        self._event(
+            "deal",
+            f"Круг {round_number}. {owner.name} получает {label}.",
+            details,
+        )
+        return index
+
+    def _draw_community(self, number: int) -> int:
         if not self.deck:
             raise RuntimeError("В колоде не осталось карт.")
-        value = self.deck.pop(0)
+        cipher = self.deck.pop(0)
+        value = cipher
+        details = [f"Шифротекст карты: {cipher}"]
+
         for player in self.players:
+            before = value
             value = fast_pow_mod(value, player.d, self.p)
-        return self._index_from_value(value)
+            details.append(f"{player.name} снимает слой: {before} → {value}")
+
+        index = self._index_from_value(value)
+        label = self._card_label(index)
+        details.append(f"Код карты: {value}")
+        self._event(
+            "community",
+            f"Общая карта #{number}: {label}.",
+            details,
+        )
+        return index
 
     def _index_from_value(self, value: int) -> int:
-        index = value - 2
-        if not 0 <= index < self.deck_size:
+        index = self.code_to_index.get(value)
+        if index is None:
             raise RuntimeError("После расшифровки получена некорректная карта.")
         return index
 
@@ -140,21 +240,33 @@ class MentalPokerGame:
             self.revealed = 3
             self.phase = "flop"
             self.message = "Флоп открыт: три общие карты на столе."
-            self.log.append("Открыт флоп: 3 общие карты.")
+            self._event(
+                "reveal",
+                "Открыт флоп: 3 общие карты.",
+                [self._card_label(card) for card in self.community[:3]],
+            )
         elif stage == "turn":
             if self.phase != "flop":
                 raise ValueError("Сначала откройте флоп.")
             self.revealed = 4
             self.phase = "turn"
             self.message = "Тёрн открыт: четвёртая общая карта на столе."
-            self.log.append("Открыт тёрн: 4-я общая карта.")
+            self._event(
+                "reveal",
+                "Открыт тёрн: 4-я общая карта.",
+                [self._card_label(self.community[3])],
+            )
         elif stage == "river":
             if self.phase != "turn":
                 raise ValueError("Сначала откройте тёрн.")
             self.revealed = 5
             self.phase = "river"
             self.message = "Ривер открыт: все пять общих карт на столе."
-            self.log.append("Открыт ривер: 5-я общая карта.")
+            self._event(
+                "reveal",
+                "Открыт ривер: 5-я общая карта.",
+                [self._card_label(self.community[4])],
+            )
         elif stage == "showdown":
             if self.phase != "river":
                 raise ValueError("Шоудаун доступен после ривера.")
@@ -162,7 +274,15 @@ class MentalPokerGame:
             self.revealed = 5
             self._verify_deal()
             self.message = "Шоудаун: карты всех игроков открыты."
-            self.log.append("Шоудаун: вскрыты карты всех игроков.")
+            self._event(
+                "reveal",
+                "Шоудаун: карты всех игроков открыты.",
+                [
+                    f"{player.name}: "
+                    + ", ".join(self._card_label(card) for card in hand)
+                    for player, hand in zip(self.players, self.hands)
+                ],
+            )
         else:
             raise ValueError("Неизвестная стадия вскрытия.")
 
@@ -192,7 +312,6 @@ class MentalPokerGame:
                 "message": self.message,
                 "players": [],
                 "community": [],
-                "log": [],
                 "integrity_ok": None,
             }
 
@@ -218,5 +337,11 @@ class MentalPokerGame:
             "remaining": len(self.deck),
             "prime_bits": PRIME_BITS,
             "integrity_ok": self.integrity_ok,
-            "log": self.log,
+        }
+
+    def protocol_state(self) -> dict:
+        return {
+            "started": self.started,
+            "phase": self.phase,
+            "events": self.events,
         }

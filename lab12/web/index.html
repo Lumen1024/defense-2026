@@ -28,6 +28,7 @@
     <button class="btn" id="turn">Тёрн</button>
     <button class="btn" id="river">Ривер</button>
     <button class="btn primary" id="showdown">Шоудаун</button>
+    <button class="btn" id="protocol">Протокол</button>
   </div>
 
   <div class="notice" id="notice" role="status"></div>
@@ -40,6 +41,24 @@
 
   <section class="players" id="seats" aria-label="Игроки"></section>
 </main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="protocolPanel" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>Протокол</h2>
+    <button class="icon" id="closeProtocol" aria-label="Закрыть">×</button>
+  </div>
+  <p class="drawer-note">Демонстрационный режим: видны ключи, коды карт и шифротексты.</p>
+  <div class="step-controls">
+    <button class="btn small" id="firstStep">В начало</button>
+    <button class="btn small" id="prevStep">Назад</button>
+    <span id="stepLabel">шаг 0 / 0</span>
+    <button class="btn small" id="nextStep">Вперёд</button>
+    <button class="btn small" id="lastStep">В конец</button>
+  </div>
+  <div class="current-event" id="currentEvent">Сначала создайте раздачу.</div>
+  <div class="event-list" id="eventList"></div>
+</aside>
 
 <script src="/static/app.js"></script>
 </body>

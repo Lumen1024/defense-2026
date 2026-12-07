@@ -7,6 +7,29 @@ const phaseLabels = {
   river: "Ривер",
   showdown: "Шоудаун"
 };
+const eventLabels = {
+  system: "система",
+  keys: "ключи",
+  mapping: "кодирование",
+  shuffle: "шифрование",
+  ready: "готово",
+  deal: "раздача",
+  community: "стол",
+  reveal: "вскрытие"
+};
+
+let protocolData = null;
+let protocolStep = 0;
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
 
 function cardMarkup(card) {
   if (card === null) {
@@ -62,6 +85,8 @@ async function request(path, payload) {
 }
 
 async function newGame() {
+  closeProtocol();
+  protocolData = null;
   try {
     render(await request("/api/new", {
       players: Number($("playerCount").value),
@@ -87,11 +112,99 @@ function syncDeckMinimum() {
   if (Number($("deckSize").value) < minimum) $("deckSize").value = minimum;
 }
 
+function protocolEvent(event, index, active) {
+  return `<article class="protocol-event ${active ? "active" : ""}" data-step="${index}">
+    <span class="event-kind">${esc(eventLabels[event.type] || event.type)}</span>
+    <p>${esc(event.text)}</p>
+  </article>`;
+}
+
+function currentEvent(event) {
+  const details = event.details && event.details.length
+    ? `<details open><summary>Детали</summary><pre>${esc(event.details.join("\n"))}</pre></details>`
+    : "";
+  return `<span class="event-kind">${esc(eventLabels[event.type] || event.type)}</span>
+    <p>${esc(event.text)}</p>${details}`;
+}
+
+function renderProtocol() {
+  const events = protocolData && protocolData.events ? protocolData.events : [];
+  if (!events.length) {
+    $("stepLabel").textContent = "шаг 0 / 0";
+    $("currentEvent").textContent = "Сначала создайте раздачу.";
+    $("eventList").innerHTML = "";
+    return;
+  }
+
+  protocolStep = Math.min(Math.max(protocolStep, 0), events.length - 1);
+  $("stepLabel").textContent = `шаг ${protocolStep + 1} / ${events.length}`;
+  $("currentEvent").innerHTML = currentEvent(events[protocolStep]);
+  $("eventList").innerHTML = events
+    .map((event, index) => protocolEvent(event, index, index === protocolStep))
+    .join("");
+
+  document.querySelectorAll(".protocol-event").forEach((element) => {
+    element.addEventListener("click", () => {
+      protocolStep = Number(element.dataset.step);
+      renderProtocol();
+    });
+  });
+
+  const active = document.querySelector(".protocol-event.active");
+  if (active) active.scrollIntoView({ block: "nearest" });
+}
+
+function openProtocol() {
+  fetch("/api/protocol")
+    .then((response) => response.json())
+    .then((data) => {
+      protocolData = data;
+      protocolStep = Math.max(0, (data.events || []).length - 1);
+      $("scrim").hidden = false;
+      $("protocolPanel").classList.add("open");
+      $("protocolPanel").setAttribute("aria-hidden", "false");
+      document.body.classList.add("drawer-open");
+      renderProtocol();
+    })
+    .catch(() => setNotice("Не удалось загрузить протокол."));
+}
+
+function closeProtocol() {
+  $("scrim").hidden = true;
+  $("protocolPanel").classList.remove("open");
+  $("protocolPanel").setAttribute("aria-hidden", "true");
+  document.body.classList.remove("drawer-open");
+}
+
+function moveStep(delta) {
+  const events = protocolData && protocolData.events ? protocolData.events : [];
+  if (!events.length) return;
+  protocolStep = Math.min(Math.max(protocolStep + delta, 0), events.length - 1);
+  renderProtocol();
+}
+
 $("newGame").addEventListener("click", newGame);
 $("flop").addEventListener("click", () => reveal("flop"));
 $("turn").addEventListener("click", () => reveal("turn"));
 $("river").addEventListener("click", () => reveal("river"));
 $("showdown").addEventListener("click", () => reveal("showdown"));
+$("protocol").addEventListener("click", openProtocol);
+$("closeProtocol").addEventListener("click", closeProtocol);
+$("scrim").addEventListener("click", closeProtocol);
+$("firstStep").addEventListener("click", () => {
+  protocolStep = 0;
+  renderProtocol();
+});
+$("prevStep").addEventListener("click", () => moveStep(-1));
+$("nextStep").addEventListener("click", () => moveStep(1));
+$("lastStep").addEventListener("click", () => {
+  const events = protocolData && protocolData.events ? protocolData.events : [];
+  protocolStep = Math.max(0, events.length - 1);
+  renderProtocol();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeProtocol();
+});
 $("playerCount").addEventListener("input", syncDeckMinimum);
 syncDeckMinimum();
 

@@ -48,6 +48,9 @@ class RequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             with GAME_LOCK:
                 self._json(200, GAME.state())
+        elif path == "/api/protocol":
+            with GAME_LOCK:
+                self._json(200, GAME.protocol_state())
         else:
             self._send(404, b"Not found", "text/plain; charset=utf-8")
 
